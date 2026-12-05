@@ -55,6 +55,24 @@ say() {
     printf '%s\n' "$*"
 }
 
+# stream remote output live; bound it when the host has timeout(1)
+remote() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$1" adb ${SERIAL:+-s $SERIAL} shell "$2"
+    else
+        adb_ shell "$2"
+    fi
+}
+
+# bounded su probe: a half-initialized ksud can leave su hanging
+su_id() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 10 adb ${SERIAL:+-s $SERIAL} shell 'su -c id' 2>/dev/null
+    else
+        adb_ shell 'su -c id' 2>/dev/null
+    fi
+}
+
 die() {
     say "unitool-host: $*"
     exit 1
@@ -194,12 +212,11 @@ root)
     say "extracting to $DIR..."
     sh_ "rm -rf '$DIR' && mkdir -p '$DIR' && tar xzf '$STAGE' -C '$DIR' && chmod 755 '$DIR'/*" >/dev/null
     say "compatibility check on device:"
-    sh_ "cd '$DIR' && sh unitool.sh check"
-    say "executing temp root (takes up to ~1 minute)..."
-    if ! sh_ "cd '$DIR' && TMPDIR='$DIR' sh unitool.sh run"; then
+    remote 60 "cd '$DIR' && sh unitool.sh check"
+    say "executing temp root (up to ~3 minutes; progress streams below)..."
+    remote 300 "cd '$DIR' && TMPDIR='$DIR' sh unitool.sh run" ||
         die "temp root failed on device - see the output above"
-    fi
-    if sh_ 'su -c id' | grep -q 'uid=0'; then
+    if su_id | grep -q 'uid=0'; then
         say "SUCCESS: device is rooted (shell has root by default; verify with: unitool-host.sh su id)"
     else
         die "exploit ran but 'su -c id' did not return uid=0"

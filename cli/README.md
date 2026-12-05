@@ -10,8 +10,10 @@ Two ways to run it:
   info, checks whether the device is already rooted, then pushes the bundle,
   extracts it and executes the temp root for you.
 
-Both turn a device into a temporary root shell - install nothing on the
-device except a KernelSU-family manager (which provides `ksud`).
+Both turn a device into a temporary root shell - install **nothing** on the
+device. The bundle ships a standalone `ksud` (from the official KernelSU
+release; it embeds `kernelsu.ko` for every GKI KMI), so no KernelSU-family
+manager app is needed. An installed manager is used as a fallback.
 
 ## On-device bundle (no PC, no JVM)
 
@@ -42,9 +44,13 @@ sh unitool.sh su "id"      # run a command as root
 sh unitool.sh clean        # drop staged ksud/su
 ```
 
-`run` picks the profile for the running kernel, stages `ksud` from the
-installed manager, runs the exploit, waits for `su -c id` to report uid 0 and
-installs the `su` wrapper at `/data/local/tmp/unitool/su`.
+`run` picks the profile for the running kernel, stages `ksud` (bundled, or
+from the installed manager when one exists), runs the exploit, waits for
+`su -c id` to report uid 0 and installs the `su` wrapper at
+`/data/local/tmp/unitool/su`. The exploit core runs in the background with a
+timeout - some ksud builds never return from `late-load` while root is
+already live - and the verdict comes from polling `su`, so the script always
+finishes.
 
 ## Host driver (sh + adb, works device to device)
 
@@ -89,7 +95,8 @@ What it does, end to end:
    the GLK1 binary with the JVM compiler (Java 11+ needed on the host).
 3. **Staging** - pushes `temproot-cli`, `ghostlock` (the CVE-2026-43499 core)
    and `bootstrap` from the rolling prerelease to `/data/local/tmp/unitool/`,
-   and copies `ksud` out of the installed manager.
+   and stages `ksud` from the installed manager - or the standalone `ksud`
+   from the prerelease when no manager is installed.
 4. **Execution** - runs the exploit itself (futex PI UAF: SELinux permissive,
    cred = init_cred, then `ksud late-load --kmi <kmi> --allow-shell`).
 5. **Root** - verifies `su -c id` reports uid 0 and installs a `su` wrapper at

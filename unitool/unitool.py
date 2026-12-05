@@ -10,8 +10,9 @@ Flow: check compatibility -> fetch the kernel profile -> compile it (JVM)
 
 Host requirements: Python 3.8+, adb in PATH, Java 11+ (profile compile only).
 Device requirements: arm64, a kernel with an upstream GhostLock profile, and an
-installed KernelSU-family manager (provides ksud; adb shell gets root by
-default through ksud late-load --allow-shell).
+installed KernelSU-family manager when present - otherwise the standalone
+ksud from the release is used, so no manager app is needed (adb shell gets
+root by default through ksud late-load --allow-shell).
 
 Usage:
   python unitool.py check
@@ -150,7 +151,9 @@ def device_info(adb):
 
 
 def find_ksud(adb):
-    info("looking for a KernelSU-family manager (provides ksud)")
+    """(manager, device ksud path) - both None when no manager is installed;
+    the caller then falls back to the standalone ksud from the release."""
+    info("looking for a KernelSU-family manager (provides ksud; optional)")
     packages = adb.shell("pm list packages 2>/dev/null")
     installed = [l.split(":", 1)[1].strip() for l in packages.splitlines()
                  if l.startswith("package:")]
@@ -160,10 +163,9 @@ def find_ksud(adb):
         out = adb.shell("ls /data/app/*/lib/arm64/libksud.so 2>/dev/null | head -1").strip()
         if out:
             return None, out
-        fail("no KernelSU-family manager installed.\n"
-             "    Install one (KernelSU Next, SukiSU, ...); it provides ksud, which\n"
-             "    the exploit late-loads to give root. The Temporary Root app itself\n"
-             "    is NOT needed.")
+        warn("no KernelSU-family manager installed; the standalone ksud from\n"
+             "    the release will be used instead (no manager app needed)")
+        return None, None
     apk = adb.shell("pm path %s 2>/dev/null" % manager).strip()
     if apk.startswith("package:"):
         apk = apk[len("package:"):]
@@ -264,6 +266,21 @@ def stage_device(adb, dist, glk1):
     adb.shell("chmod 755 %s/*" % DEVICE_DIR)
 
 
+def ensure_ksud(workdir, force=False):
+    """standalone ksud from the rolling prerelease; embeds kernelsu.ko for
+    every GKI KMI, so no KernelSU manager app is needed on the device."""
+    dist = os.path.join(workdir, "dist")
+    os.makedirs(dist, exist_ok=True)
+    dest = os.path.join(dist, "ksud")
+    if force or not os.path.isfile(dest):
+        info("downloading ksud from release %s" % RELEASE_TAG)
+        data = fetch("%s/%s" % (RELEASE_BASE, "ksud"), binary=True, timeout=120)
+        with open(dest, "wb") as f:
+            f.write(data)
+        os.chmod(dest, os.stat(dest).st_mode | stat.S_IXUSR)
+    return dest
+
+
 def stage_ksud(adb, manager, ksud_src):
     dest = DEVICE_DIR + "/ksud"
     adb.shell("cp '%s' %s && chmod 755 %s" % (ksud_src, dest, dest))
@@ -328,6 +345,8 @@ def cmd_check(args):
     manager, ksud = find_ksud(adb)
     if ksud:
         print("Manager: %s (ksud: %s)" % (manager or "unknown fork", ksud))
+    else:
+        print("Manager: none - run will stage the standalone ksud from the release")
     return 0
 
 
@@ -361,12 +380,15 @@ def cmd_run(args):
         compile_profile(conf, glk1, workdir)
 
     manager, ksud_src = find_ksud(adb)
-    if not ksud_src:
-        fail("manager %s ships no ksud binary" % manager)
 
     info("staging binaries to %s" % DEVICE_DIR)
     stage_device(adb, dist, glk1)
-    stage_ksud(adb, manager, ksud_src)
+    if ksud_src:
+        stage_ksud(adb, manager, ksud_src)
+    else:
+        ksud_local = ensure_ksud(workdir, force=args.refresh)
+        adb.push(ksud_local, DEVICE_DIR + "/ksud")
+        adb.shell("chmod 755 %s/ksud" % DEVICE_DIR)
 
     info("running GhostLock (CVE-2026-43499); the device may lag while the race runs")
     script = ("cd {dir} && GHOSTLOCK_HOME={dir} TMPDIR={dir} GHOSTLOCK_KSUD={dir}/ksud "
