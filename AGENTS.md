@@ -18,12 +18,13 @@ Java orchestration + native binaries + LKM (DirtyFrag only) + a vendored C++ cor
 - `make` derives `DDK_IMAGE`/`DDK_RELEASE` by parsing the `image:` line in `.github/workflows/build.yml` — update the workflow, not the Makefile, when bumping the DDK.
 - CI (`.github/workflows/build.yml`) builds a signed release from secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`, and falls back to debug signing when they are absent. Pushing a `v*` tag publishes a GitHub release.
 
-## adb CLI (cli/, app/src/main/jni/cli/)
+## adb CLI (unitool/, cli/, app/src/main/jni/cli/)
 
-- `temproot-cli` (`cli/temproot_cli.c`, CMake target in the app's externalNativeBuild) is an adb-runnable front end: `check`, `ghostlock` (standalone, needs a compiled `<uname -r>.glk1`) and `dirtyfrag` (forwards ESP session arguments to `libtemproot.so`; the SA itself can only come from the app's IpSecManager). It is a plain-named executable on purpose - AGP only packages `lib*.so`, so it never lands in the APK; `make cli` copies it from the cxx output dir to `out/`.
+- `unitool/unitool.py` is the no-app flow: a cross-platform (stdlib-only) host driver that checks device compatibility, downloads `<uname -r>.conf` from the upstream list, compiles it with the JVM compiler, pushes `temproot-cli`/`ghostlock`/`bootstrap` from the rolling prerelease plus `ksud` pulled from the installed KernelSU-family manager, runs the exploit and verifies `su -c id`. Root for adb shell is default because the core late-loads KernelSU with `--allow-shell`; app grants are kernel-enforced manager decisions and cannot be automated.
+- `temproot-cli` (`cli/temproot_cli.c`, CMake target in the app's externalNativeBuild) is the on-device front end: `check`, `ghostlock` (standalone, needs a compiled `<uname -r>.glk1`) and `dirtyfrag` (forwards ESP session arguments to `libtemproot.so`; the SA itself can only come from the app's IpSecManager). It is a plain-named executable on purpose - AGP only packages `lib*.so`, so it never lands in the APK; `make cli` copies it from the cxx output dir to `out/`.
 - `ProfileCli.kt` (`com.ghostlock.app.cli.ProfileCliKt`) is the host-side GLK1 compiler (`make profile-compiler` -> `out/profile-compiler/`); it reuses `ProfileCompiler` and mirrors `GhostLockProfile`'s upstream include/preset download with `--fetch-deps`. `profile-core` now also has the `application` plugin for this - the app module still consumes it as a plain library.
 - Workflow and caveats live in `cli/README.md`. The C CLI links libz for `/proc/config.gz` and keeps its module table in sync with `DirtyFragStrategy.SUPPORTED_LKMS` and `CMakeLists.txt`.
-- CI (`build.yml`) also collects `temproot-cli` from the cxx output dir and tars `:profile-core:installDist` into `profile-compiler-linux-x64.tar.gz`; both are uploaded as artifacts and attached to releases alongside the APK.
+- CI (`build.yml`) also collects `temproot-cli`, `ghostlock` (bare, renamed from `libghostlock.so`) and `bootstrap` from the cxx output dir, tars `:profile-core:installDist` into `profile-compiler-linux-x64.tar.gz` and zips its jars into `profile-compiler-libs.zip`; all are uploaded as artifacts and attached to releases alongside the APK.
 
 ## Architecture
 
