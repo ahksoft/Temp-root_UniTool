@@ -11,7 +11,8 @@ set -euo pipefail
 
 OUT=${1:?out dir with temproot-cli/ghostlock/bootstrap}
 BUNDLE=${2:?bundle work dir}
-LIBS=profile-core/build/install/profile-compiler/lib
+LIBS="$PWD/profile-core/build/install/profile-compiler/lib"
+MAIN=com.ghostlock.app.cli.ProfileCli
 
 : "${GH_TOKEN:?GH_TOKEN required (api.github.com 403s unauthenticated CI runners)}"
 API=repos/YuKongA/ghostlock-app/contents/app/src/main/assets/kernel_profiles?ref=main
@@ -38,11 +39,15 @@ ok=0
 skipped=0
 for conf in src/*.conf; do
     name=$(basename "$conf" .conf)
-    if java -cp "$LIBS/*" com.ghostlock.app.cli.ProfileCliKt "$conf" "$BUNDLE/profiles/$name.glk1" >/dev/null 2>&1; then
+    if out=$(java -cp "$LIBS/*" "$MAIN" "$conf" "$BUNDLE/profiles/$name.glk1" 2>&1); then
         ok=$((ok + 1))
     else
         skipped=$((skipped + 1))
         rm -f "$BUNDLE/profiles/$name.glk1"
+        if [ "$skipped" -le 3 ]; then
+            echo "SKIP $name:"
+            printf '%s\n' "$out" | tail -5
+        fi
     fi
 done
 [ "$ok" -gt 0 ] || { echo "no profile compiled"; exit 1; }

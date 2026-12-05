@@ -99,7 +99,7 @@ and `bootstrap` (root-stage protections + soft reboot) are built by CI and
 published as bare assets on the rolling [prerelease](../../releases/tag/prerelease);
 `unitool.py` downloads them automatically (`--workdir` caches them).
 `profile-compiler-libs.zip` holds the cross-platform compiler jars
-(`com.ghostlock.app.cli.ProfileCliKt`), runnable by any JVM 11+.
+(`com.ghostlock.app.cli.ProfileCli`), runnable by any JVM 11+.
 
 ---
 
@@ -146,4 +146,4 @@ adb shell /data/local/tmp/unitool/temproot-cli dirtyfrag -- \
 - `app/src/main/jni/cli/temproot_cli.c` - the on-device CLI (C, libz for
   `/proc/config.gz`)
 - `profile-core/src/main/kotlin/com/ghostlock/app/cli/ProfileCli.kt` - the
-  host compiler entry point (`com.ghostlock.app.cli.ProfileCliKt`)
+  host compiler entry point (`com.ghostlock.app.cli.ProfileCli`)

@@ -8,7 +8,7 @@ plugins {
 // this module as a plain library.
 application {
     applicationName = "profile-compiler"
-    mainClass.set("com.ghostlock.app.cli.ProfileCliKt")
+    mainClass.set("com.ghostlock.app.cli.ProfileCli")
 }
 
 // Vendored GhostLock profile compiler: HOCON -> GLK1 binary. Pure JVM, no

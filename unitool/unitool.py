@@ -39,7 +39,7 @@ RELEASE_BASE = "https://github.com/%s/releases/download/%s" % (REPO, RELEASE_TAG
 
 DEVICE_BINARIES = ["temproot-cli", "ghostlock", "bootstrap"]
 COMPILER_ZIP = "profile-compiler-libs.zip"
-COMPILER_MAIN = "com.ghostlock.app.cli.ProfileCliKt"
+COMPILER_MAIN = "com.ghostlock.app.cli.ProfileCli"
 
 PROFILE_LIST_API = ("https://api.github.com/repos/YuKongA/ghostlock-app/contents/"
                     "app/src/main/assets/kernel_profiles?ref=main")
