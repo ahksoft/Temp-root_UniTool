@@ -136,7 +136,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unitool-device
-          path: out/{temproot-cli,ghostlock,bootstrap}
+          path: |
+            out/temproot-cli
+            out/ghostlock
+            out/bootstrap
 
       - name: Upload profile compiler
         uses: actions/upload-artifact@v7
