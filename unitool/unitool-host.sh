@@ -87,11 +87,38 @@ root_status() {
     say none
 }
 
+# DirtyFrag (CVE-2026-43284): supported (android release, kernel branch)
+# pairs, mirroring DirtyFragStrategy.SUPPORTED_LKMS in the app.
+df_supported() {
+    case "$1:$2" in
+    12:5.10|13:5.10|13:5.15|14:5.15|14:6.1|15:6.6|16:6.12|17:6.18) return 0 ;;
+    esac
+    return 1
+}
+
+# sets $android / $branch for df_supported
+kmi() {
+    android=$(prop ro.build.version.release | sed 's/[^0-9].*//')
+    branch=$(printf '%s' "$(sh_ 'uname -r')" | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\)\..*/\1/p')
+}
+
+df_line() {
+    if df_supported "$android" "$branch"; then
+        say "dfroot:     kernel supported (Android $android, branch $branch; temproot-android$android-$branch.ko)"
+        say "            but its ESP session can only be opened by the Temporary Root"
+        say "            app (IpSecManager) - the adb flow uses GhostLock"
+    else
+        say "dfroot:     kernel not supported (Android ${android:-?}, branch ${branch:-?})"
+    fi
+}
+
 device_info() {
     say "model:      $(prop ro.product.model) ($(prop ro.product.device))"
     say "android:    $(prop ro.build.version.release) (SDK $(prop ro.build.version.sdk))"
     say "kernel:     $(sh_ 'uname -r')"
     say "abi:        $(prop ro.product.cpu.abi)"
+    kmi
+    df_line
     say "root:       $(root_status)"
 }
 

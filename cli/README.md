@@ -36,7 +36,7 @@ Then, as the shell user:
 ```sh
 cd /data/local/tmp && mkdir unitool && tar xzf unitool-ondevice.tar.gz -C unitool
 cd unitool
-sh unitool.sh check        # compatibility report against the bundled profiles
+sh unitool.sh check        # both implants: DirtyFrag KMI verdict + GhostLock profile match
 sh unitool.sh run          # check, stage ksud, exploit, verify root, su wrapper
 sh unitool.sh su "id"      # run a command as root
 sh unitool.sh clean        # drop staged ksud/su
@@ -59,13 +59,17 @@ or take it from the repo. Then:
 ```sh
 sh unitool-host.sh devices                  # list attached devices
 sh unitool-host.sh info                     # model/android/kernel/abi + root status
-sh unitool-host.sh check                    # info + temp-root compatibility
+sh unitool-host.sh check                    # info + both implants' compatibility
 sh unitool-host.sh root                     # push bundle, extract, execute temp root
 sh unitool-host.sh su id                    # run a command as root on the device
 sh unitool-host.sh clean                    # remove unitool files from the device
 ```
 
 Add `-s <serial>` to any command when more than one device is attached.
+`info` and `check` report both implants: **DirtyFrag** (CVE-2026-43284,
+KMI table from `DirtyFragStrategy.SUPPORTED_LKMS` - kernel support only,
+since its ESP session can only be opened by the app's IpSecManager) and
+**GhostLock** (CVE-2026-43499, the exploit the adb/shell flow actually runs).
 `root` uses `unitool-ondevice.tar.gz` from the working directory (or
 `BUNDLE=/path ...`), and otherwise downloads it from the prerelease release.
 It skips everything if the device is already rooted, and verifies

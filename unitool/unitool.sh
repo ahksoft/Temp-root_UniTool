@@ -61,6 +61,22 @@ cmd_check() {
         arm64-v8a) ;;
         *) warn "arm64 required; this device reports $abi" ;;
     esac
+    android=$(prop ro.build.version.release | sed 's/[^0-9].*//')
+    branch=$(printf '%s' "$kernel" | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\)\..*/\1/p')
+    printf 'DirtyFrag (CVE-2026-43284): '
+    case "$android:$branch" in
+        12:5.10|13:5.10|13:5.15|14:5.15|14:6.1|15:6.6|16:6.12|17:6.18)
+            printf 'kernel SUPPORTED - Android %s branch %s (temproot-android%s-%s.ko)\n' \
+                "$android" "$branch" "$android" "$branch"
+            printf '  but the ESP session (IPsec SA) can only be opened by the app\n'
+            printf '  (IpSecManager): run DirtyFrag from the Temporary Root app. This\n'
+            printf '  shell flow uses GhostLock below.\n'
+            ;;
+        *)
+            printf 'UNSUPPORTED - no module for Android %s kernel branch %s\n' \
+                "${android:-?}" "${branch:-?}"
+            ;;
+    esac
     if [ -f "$DIR/profiles/$kernel.glk1" ]; then
         printf 'GhostLock (CVE-2026-43499): SUPPORTED - bundled profile for %s\n' "$kernel"
     else
