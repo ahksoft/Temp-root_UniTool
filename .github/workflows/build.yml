@@ -88,18 +88,49 @@ jobs:
       - name: Build Temporary Root APK
         run: ./gradlew :app:assembleRelease
 
+      # The adb CLI is built by the same externalNativeBuild run. It is a
+      # plain-named executable, so AGP never packages it into the APK; grab it
+      # from the cxx output dir. See cli/README.md.
+      - name: Collect temproot-cli
+        run: |
+          bin=$(find app/.cxx app/build/intermediates/cxx -type f -name temproot-cli | head -n 1)
+          [ -n "$bin" ] || { echo 'temproot-cli not found in cxx output'; exit 1; }
+          mkdir -p out
+          cp "$bin" out/temproot-cli
+
+      - name: Build host profile compiler
+        run: |
+          ./gradlew :profile-core:installDist
+          tar czf out/profile-compiler-linux-x64.tar.gz -C profile-core/build/install profile-compiler
+
+      - name: Upload temproot-cli
+        uses: actions/upload-artifact@v7
+        with:
+          name: temproot-cli
+          path: out/temproot-cli
+
+      - name: Upload profile compiler
+        uses: actions/upload-artifact@v7
+        with:
+          name: profile-compiler
+          path: out/profile-compiler-linux-x64.tar.gz
+
       - name: Upload Temporary Root APK
         uses: actions/upload-artifact@v7
         with:
           name: TemporaryRoot
           path: app/build/outputs/apk/release/*.apk
 
-      # Pushing a v* tag publishes a final GitHub release with the APK attached.
+      # Pushing a v* tag publishes a final GitHub release with the APK,
+      # the adb CLI and the host profile compiler attached.
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            out/temproot-cli
+            out/profile-compiler-linux-x64.tar.gz
           generate_release_notes: true
 
       # Every push to master also republishes a rolling "prerelease" build:
@@ -118,7 +149,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: prerelease
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            out/temproot-cli
+            out/profile-compiler-linux-x64.tar.gz
           prerelease: true
           make_latest: false
           generate_release_notes: true
