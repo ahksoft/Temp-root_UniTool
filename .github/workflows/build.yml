@@ -64,6 +64,17 @@ jobs:
           merge-multiple: true
           path: app/src/main/jni/ko/
 
+      # The dfr_lkm modules (Samsung path) are prebuilt upstream binaries from
+      # GhostSam, gitignored per ko/dfr_lkm-NOTICE.md; fetch them unmodified.
+      - name: Download GhostSam dfr_lkm modules
+        run: |
+          base=https://raw.githubusercontent.com/MocLG/GhostSam/main/app/app/src/main/assets/payloads/dirtyfrag
+          for kmi in android12-5.10 android13-5.10 android13-5.15 android14-5.15 \
+                     android14-6.1 android15-6.6 android16-6.12 android17-6.18; do
+            curl -fsSL "$base/dfr_lkm-$kmi.ko" -o "app/src/main/jni/ko/dfr_lkm-$kmi.ko"
+          done
+          ls -l app/src/main/jni/ko/
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
