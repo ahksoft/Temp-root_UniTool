@@ -5,6 +5,10 @@ Two ways to run it:
 - **On the device, no PC at all** - `unitool/unitool.sh` + the on-device
   bundle (below).
 - **Driven from a PC** (any OS) - `unitool/unitool.py`, the host driver.
+- **Driven from any shell with adb** (PC, or another Android device running
+  Termux) - `unitool/unitool-host.sh`, the plain-sh host driver: it gets the
+  info, checks whether the device is already rooted, then pushes the bundle,
+  extracts it and executes the temp root for you.
 
 Both turn a device into a temporary root shell - install nothing on the
 device except a KernelSU-family manager (which provides `ksud`).
@@ -41,6 +45,31 @@ sh unitool.sh clean        # drop staged ksud/su
 `run` picks the profile for the running kernel, stages `ksud` from the
 installed manager, runs the exploit, waits for `su -c id` to report uid 0 and
 installs the `su` wrapper at `/data/local/tmp/unitool/su`.
+
+## Host driver (sh + adb, works device to device)
+
+`unitool/unitool-host.sh` is a POSIX-sh host driver that automates the whole
+flow over adb - on a PC (Linux/macOS/Windows WSL or Git Bash) or on another
+Android device itself (Termux: `pkg install android-tools`, then pair with the
+target's wireless debugging).
+
+Download `unitool-host.sh` from the prerelease release (next to the bundle),
+or take it from the repo. Then:
+
+```sh
+sh unitool-host.sh devices                  # list attached devices
+sh unitool-host.sh info                     # model/android/kernel/abi + root status
+sh unitool-host.sh check                    # info + temp-root compatibility
+sh unitool-host.sh root                     # push bundle, extract, execute temp root
+sh unitool-host.sh su id                    # run a command as root on the device
+sh unitool-host.sh clean                    # remove unitool files from the device
+```
+
+Add `-s <serial>` to any command when more than one device is attached.
+`root` uses `unitool-ondevice.tar.gz` from the working directory (or
+`BUNDLE=/path ...`), and otherwise downloads it from the prerelease release.
+It skips everything if the device is already rooted, and verifies
+`su -c id` reports uid 0 before claiming success.
 
 ## Host driver (Python)
 
