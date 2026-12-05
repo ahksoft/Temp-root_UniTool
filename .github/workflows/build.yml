@@ -122,6 +122,8 @@ jobs:
       # One tarball with the binaries, unitool.sh and every upstream profile
       # precompiled: runs on the device with no PC and no JVM.
       - name: Build on-device bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash unitool/build-bundle.sh out bundle
 
       - name: Upload on-device bundle

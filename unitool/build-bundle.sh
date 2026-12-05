@@ -13,8 +13,9 @@ OUT=${1:?out dir with temproot-cli/ghostlock/bootstrap}
 BUNDLE=${2:?bundle work dir}
 LIBS=profile-core/build/install/profile-compiler/lib
 
-API="https://api.github.com/repos/YuKongA/ghostlock-app/contents/app/src/main/assets/kernel_profiles?ref=main"
-RAW="https://raw.githubusercontent.com/YuKongA/ghostlock-app/main/app/src/main/assets/kernel_profiles"
+: "${GH_TOKEN:?GH_TOKEN required (api.github.com 403s unauthenticated CI runners)}"
+API=repos/YuKongA/ghostlock-app/contents/app/src/main/assets/kernel_profiles?ref=main
+RAW_ACCEPT=Accept:\ application/vnd.github.raw
 
 for bin in temproot-cli ghostlock bootstrap; do
     [ -f "$OUT/$bin" ] || { echo "$OUT/$bin missing"; exit 1; }
@@ -25,12 +26,11 @@ mkdir -p "$BUNDLE/profiles" src
 cp "$OUT/temproot-cli" "$OUT/ghostlock" "$OUT/bootstrap" unitool/unitool.sh "$BUNDLE/"
 chmod 755 "$BUNDLE/temproot-cli" "$BUNDLE/ghostlock" "$BUNDLE/bootstrap" "$BUNDLE/unitool.sh"
 
-names=$(curl -fsSL -H 'User-Agent: UniTool' "$API" \
-    | python3 -c 'import json,sys; [print(i["name"]) for i in json.load(sys.stdin) if i["name"].endswith(".conf")]')
+names=$(gh api "$API" --jq '.[] | select(.name | endswith(".conf")) | .name')
 [ -n "$names" ] || { echo "upstream profile list is empty"; exit 1; }
 
 for name in $names; do
-    curl -fsSL "$RAW/$name" -o "src/$name"
+    gh api -H "$RAW_ACCEPT" "repos/YuKongA/ghostlock-app/contents/app/src/main/assets/kernel_profiles/$name" > "src/$name"
 done
 echo "downloaded $(ls src | wc -l) upstream conf files"
 
