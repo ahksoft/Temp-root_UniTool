@@ -119,6 +119,17 @@ jobs:
           tar czf out/profile-compiler-linux-x64.tar.gz -C profile-core/build/install profile-compiler
           (cd profile-core/build/install/profile-compiler/lib && zip -q "$GITHUB_WORKSPACE/out/profile-compiler-libs.zip" *.jar)
 
+      # One tarball with the binaries, unitool.sh and every upstream profile
+      # precompiled: runs on the device with no PC and no JVM.
+      - name: Build on-device bundle
+        run: bash unitool/build-bundle.sh out bundle
+
+      - name: Upload on-device bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: unitool-ondevice
+          path: out/unitool-ondevice.tar.gz
+
       - name: Upload device binaries
         uses: actions/upload-artifact@v7
         with:
@@ -150,6 +161,7 @@ jobs:
             out/temproot-cli
             out/ghostlock
             out/bootstrap
+            out/unitool-ondevice.tar.gz
             out/profile-compiler-linux-x64.tar.gz
             out/profile-compiler-libs.zip
           generate_release_notes: true
@@ -175,6 +187,7 @@ jobs:
             out/temproot-cli
             out/ghostlock
             out/bootstrap
+            out/unitool-ondevice.tar.gz
             out/profile-compiler-linux-x64.tar.gz
             out/profile-compiler-libs.zip
           prerelease: true

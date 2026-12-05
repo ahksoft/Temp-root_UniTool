@@ -1,9 +1,51 @@
 # UniTool - Temporary Root over adb, no app
 
+Two ways to run it:
+
+- **On the device, no PC at all** - `unitool/unitool.sh` + the on-device
+  bundle (below).
+- **Driven from a PC** (any OS) - `unitool/unitool.py`, the host driver.
+
+Both turn a device into a temporary root shell - install nothing on the
+device except a KernelSU-family manager (which provides `ksud`).
+
+## On-device bundle (no PC, no JVM)
+
+CI pre-compiles **every** upstream GhostLock profile and packs everything into
+`unitool-ondevice.tar.gz`: `temproot-cli`, `ghostlock`, `bootstrap`,
+`unitool.sh` and `profiles/<uname -r>.glk1` for all supported kernels. One
+file, nothing to compile, anywhere Android runs the shell.
+
+Get it onto the device in whatever way suits you:
+
+- **device to device** - enable Wireless debugging on the target, on the other
+  Android device install Termux + `pkg install android-tools`, `adb pair` /
+  `adb connect <ip:port>`, then `adb push unitool-ondevice.tar.gz
+  /data/local/tmp/` and `adb shell` into the steps below. The same trick works
+  from the target device itself (Termux + android-tools, `adb connect
+  127.0.0.1:<port>` after pairing with itself).
+- from a PC with adb, or a file manager + `tar` in any shell that reaches
+  `/data/local/tmp`.
+
+Then, as the shell user:
+
+```sh
+cd /data/local/tmp && mkdir unitool && tar xzf unitool-ondevice.tar.gz -C unitool
+cd unitool
+sh unitool.sh check        # compatibility report against the bundled profiles
+sh unitool.sh run          # check, stage ksud, exploit, verify root, su wrapper
+sh unitool.sh su "id"      # run a command as root
+sh unitool.sh clean        # drop staged ksud/su
+```
+
+`run` picks the profile for the running kernel, stages `ksud` from the
+installed manager, runs the exploit, waits for `su -c id` to report uid 0 and
+installs the `su` wrapper at `/data/local/tmp/unitool/su`.
+
+## Host driver (Python)
+
 `unitool/unitool.py` is a cross-platform host driver (Python 3.8+, stdlib
-only) plus the on-device binaries that turns a USB-connected device into a
-temporary root shell - install nothing on the device except a KernelSU-family
-manager (which provides `ksud`).
+only).
 
 What it does, end to end:
 
