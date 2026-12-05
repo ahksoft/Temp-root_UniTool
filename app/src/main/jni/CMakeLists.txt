@@ -110,3 +110,17 @@ target_compile_options(ghostlock PRIVATE -O2 -fno-rtti -Wall -Wextra
     -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function)
 target_link_options(ghostlock PRIVATE -fPIE -pie -static-libstdc++ -pthread
     -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384)
+
+# --- adb CLI front end -----------------------------------------------------------
+# Plain-named executable: AGP only packages lib*.so, so temproot-cli stays out
+# of the APK. It is meant for /data/local/tmp, pushed with adb; grab it from
+# the cxx output dir or via `make cli`. See cli/README.md.
+add_executable(temproot-cli cli/temproot_cli.c)
+set_target_properties(temproot-cli PROPERTIES
+    PREFIX ""
+    SUFFIX ""
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+target_compile_options(temproot-cli PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(temproot-cli z)
+target_link_options(temproot-cli PRIVATE -fPIE -pie
+    -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384)

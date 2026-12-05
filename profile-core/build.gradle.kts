@@ -1,5 +1,14 @@
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    application
+}
+
+// Host entry point for the adb CLI flow: compiles HOCON profiles to GLK1
+// without the app (make profile-compiler). The app module keeps consuming
+// this module as a plain library.
+application {
+    applicationName = "profile-compiler"
+    mainClass.set("com.ghostlock.app.cli.ProfileCliKt")
 }
 
 // Vendored GhostLock profile compiler: HOCON -> GLK1 binary. Pure JVM, no

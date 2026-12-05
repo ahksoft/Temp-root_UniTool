@@ -38,11 +38,36 @@ APK_SRCS    := $(wildcard app/src/main/java/build/bytes/temproot/*.java \
                    app/build.gradle.kts \
                    app/src/main/jni/CMakeLists.txt
 APK   := out/TemporaryRoot.apk
+CLI_BIN := out/temproot-cli
+PC_DIR  := out/profile-compiler
 
 
-.PHONY: all clean
+.PHONY: all clean cli profile-compiler
 
 all: $(APK)
+
+# adb CLI front end: built by the app's externalNativeBuild as a plain-named
+# executable (AGP only packages lib*.so, so it never lands in the APK).
+cli: $(CLI_BIN)
+
+$(CLI_BIN): $(LKM_KOS) app/src/main/jni/cli/temproot_cli.c app/src/main/jni/CMakeLists.txt
+	@printf '\n\033[1;36m══  temproot-cli  ══\033[0m\n'
+	./gradlew :app:assembleDebug
+	@bin=$$(find app/.cxx app/build/intermediates/cxx -type f -name temproot-cli 2>/dev/null | head -n 1); \
+	    [ -n "$$bin" ] || { echo 'temproot-cli binary not found in cxx output' >&2; exit 1; }; \
+	    mkdir -p $(dir $@); cp "$$bin" $@
+	@printf '\033[1;32m  ✔  temproot-cli  →  $@\033[0m\n'
+
+# Host-side GLK1 profile compiler for the adb CLI flow.
+profile-compiler: $(PC_DIR)
+
+$(PC_DIR):
+	@printf '\n\033[1;36m══  profile-compiler (host GLK1 builder)  ══\033[0m\n'
+	./gradlew :profile-core:installDist
+	mkdir -p $(dir $@)
+	rm -rf $@
+	cp -r profile-core/build/install/profile-compiler $@
+	@printf '\033[1;32m  ✔  profile-compiler  →  $@\033[0m\n'
 
 keystore.jks:
 	keytool -genkeypair -keystore $@ -storetype JKS \

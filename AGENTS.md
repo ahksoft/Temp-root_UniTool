@@ -18,6 +18,12 @@ Java orchestration + native binaries + LKM (DirtyFrag only) + a vendored C++ cor
 - `make` derives `DDK_IMAGE`/`DDK_RELEASE` by parsing the `image:` line in `.github/workflows/build.yml` — update the workflow, not the Makefile, when bumping the DDK.
 - CI (`.github/workflows/build.yml`) builds a signed release from secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`, and falls back to debug signing when they are absent. Pushing a `v*` tag publishes a GitHub release.
 
+## adb CLI (cli/, app/src/main/jni/cli/)
+
+- `temproot-cli` (`cli/temproot_cli.c`, CMake target in the app's externalNativeBuild) is an adb-runnable front end: `check`, `ghostlock` (standalone, needs a compiled `<uname -r>.glk1`) and `dirtyfrag` (forwards ESP session arguments to `libtemproot.so`; the SA itself can only come from the app's IpSecManager). It is a plain-named executable on purpose - AGP only packages `lib*.so`, so it never lands in the APK; `make cli` copies it from the cxx output dir to `out/`.
+- `ProfileCli.kt` (`com.ghostlock.app.cli.ProfileCliKt`) is the host-side GLK1 compiler (`make profile-compiler` -> `out/profile-compiler/`); it reuses `ProfileCompiler` and mirrors `GhostLockProfile`'s upstream include/preset download with `--fetch-deps`. `profile-core` now also has the `application` plugin for this - the app module still consumes it as a plain library.
+- Workflow and caveats live in `cli/README.md`. The C CLI links libz for `/proc/config.gz` and keeps its module table in sync with `DirtyFragStrategy.SUPPORTED_LKMS` and `CMakeLists.txt`.
+
 ## Architecture
 
 - `MainActivity` owns the single page: strategy picker, check, run, console, manager download and install. `SettingsActivity` holds the toggles and the GhostLock profile import; `AboutActivity` the credits and donation links.
