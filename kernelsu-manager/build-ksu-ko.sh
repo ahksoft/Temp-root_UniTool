@@ -26,10 +26,14 @@ trap 'rm -rf "$WORK"' EXIT
 tar xzf "$SRC" -C "$WORK"
 cd "$WORK/KernelSU"
 
-mkdir -p "$OUT"
-# Same invocation upstream's kernel/build-all.sh uses; KSU_EXPECTED_* are
-# plain Kbuild variables (kernel/Kbuild).
-ddk build "$KMI" "ODIR=$WORK/out/$KMI" -e CONFIG_KSU=m \
+# Run INSIDE the ddk-min container (env pre-set: KDIR=/opt/ddk/kdir/<kmi>,
+# ARCH=arm64, LLVM=1, CROSS_COMPILE, clang on PATH). The `ddk` CLI is a
+# host-side docker wrapper and does not exist in the image, so call make
+# directly — exactly what upstream's ddk-lkm.yml does. ODIR overrides the
+# module Makefile's output dir; KSU_* are plain Kbuild variables.
+mkdir -p "$OUT" "$WORK/out/$KMI"
+make -C "$WORK/KernelSU/kernel" "ODIR=$WORK/out/$KMI" CONFIG_KSU=m CC=clang \
+    -j"$(nproc)" \
     "KSU_PACKAGE_NAME=$PACKAGE_NAME" \
     "KSU_EXPECTED_SIZE=$EXPECTED_SIZE" "KSU_EXPECTED_HASH=$EXPECTED_HASH"
 
