@@ -33,5 +33,7 @@ git apply "$HERE/kernel-allow-all.patch"
 # the app ships an activity with exactly that class name.
 grep -rn "KSU_PACKAGE_NAME" userspace/ksud/build.rs
 
-tar czf "$OUT" --exclude=.git .
+# Package WITH the top-level KernelSU/ dir: consumers extract into a
+# scratch dir and cd "$WORK/KernelSU".
+tar czf "$OUT" --exclude=.git -C "$WORK" KernelSU
 echo "ksu source: $OUT ($(du -h "$OUT" | cut -f1), ref $KSU_REF)"

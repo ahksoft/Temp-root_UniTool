@@ -16,6 +16,9 @@ OUT=$3
 
 : "${EXPECTED_SIZE:?EXPECTED_SIZE required (from signing/manager-signature.env)}"
 : "${EXPECTED_HASH:?EXPECTED_HASH required (from signing/manager-signature.env)}"
+# Same package name the custom ksud is built with (build-ksud.sh): the
+# kernel matches the manager app's package against this (throne_tracker.c).
+PACKAGE_NAME=${PACKAGE_NAME:-build.bytes.temproot}
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -27,6 +30,7 @@ mkdir -p "$OUT"
 # Same invocation upstream's kernel/build-all.sh uses; KSU_EXPECTED_* are
 # plain Kbuild variables (kernel/Kbuild).
 ddk build "$KMI" "ODIR=$WORK/out/$KMI" -e CONFIG_KSU=m \
+    "KSU_PACKAGE_NAME=$PACKAGE_NAME" \
     "KSU_EXPECTED_SIZE=$EXPECTED_SIZE" "KSU_EXPECTED_HASH=$EXPECTED_HASH"
 
 KO="$WORK/out/$KMI/kernelsu.ko"
