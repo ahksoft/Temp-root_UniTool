@@ -37,3 +37,4 @@ app/src/main/jni/ko/*.ko
 
 # Python
 __pycache__/
+app/src/main/jniLibs/

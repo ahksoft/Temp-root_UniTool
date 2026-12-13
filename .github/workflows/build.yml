@@ -49,8 +49,90 @@ jobs:
           name: temproot-lkm-${{ matrix.kmi }}
           path: out/temproot-${{ matrix.kmi }}.ko
 
+  # Custom KernelSU: the Temporary Root APK is its own SU manager. The
+  # kernelsu.ko modules are built with this repo's APK certificate as the
+  # manager identity, patch every app to root-by-default, and the custom
+  # ksud embeds them, so no KernelSU manager app is needed on the device.
+  build-ksu-src:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare patched KernelSU source
+        run: |
+          mkdir -p out
+          bash kernelsu-manager/build-ksu-src.sh out/ksu-src.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ksu-src
+          path: out/ksu-src.tar.gz
+
+  build-kernelsu-ko:
+    name: kernelsu.ko / ${{ matrix.kmi }}
+    needs: build-ksu-src
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        kmi:
+          - android12-5.10
+          - android13-5.10
+          - android13-5.15
+          - android14-5.15
+          - android14-6.1
+          - android15-6.6
+          - android16-6.12
+          - android17-6.18
+    container:
+      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ksu-src
+          path: .
+      - name: Build kernelsu.ko
+        run: |
+          # the two values must stay in lockstep with the APK signing cert
+          source signing/manager-signature.env
+          export EXPECTED_SIZE EXPECTED_HASH
+          bash kernelsu-manager/build-ksu-ko.sh ksu-src.tar.gz "${{ matrix.kmi }}" out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kernelsu-ko-${{ matrix.kmi }}
+          path: out/kernelsu-${{ matrix.kmi }}.ko
+
+  build-ksud-temproot:
+    needs: build-kernelsu-ko
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ksu-src
+          path: .
+      - name: Download kernelsu modules
+        uses: actions/download-artifact@v8
+        with:
+          pattern: kernelsu-ko-*
+          merge-multiple: true
+          path: kos
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r29
+      - name: Build custom ksud
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          mkdir -p out
+          bash kernelsu-manager/build-ksud.sh ksu-src.tar.gz kos out/ksud
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ksud-temproot
+          path: out/ksud
+
   build-temproot:
-    needs: build-lkms
+    needs: [build-lkms, build-ksud-temproot]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -95,6 +177,20 @@ jobs:
             printf 'KEYSTORE_FILE=../keystore.jks\nKEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n' \
               "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" > signing.properties
           fi
+
+      - name: Download custom ksud
+        uses: actions/download-artifact@v8
+        with:
+          name: ksud-temproot
+          path: ksud-artifact
+
+      # Pack the custom ksud into the APK: the app is its own SU manager
+      # (identity = this APK's signing cert, policy = root-by-default).
+      - name: Place ksud into the APK
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a out
+          cp ksud-artifact/ksud app/src/main/jniLibs/arm64-v8a/libksud.so
+          cp ksud-artifact/ksud out/ksud
 
       - name: Build Temporary Root APK
         run: ./gradlew :app:assembleRelease

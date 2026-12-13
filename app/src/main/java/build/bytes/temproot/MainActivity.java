@@ -679,7 +679,16 @@ public class MainActivity extends Activity implements IReporter {
     private void openManager() {
         String pkg = selectedManager;
         if (pkg == null && selectedEntry != null) pkg = selectedEntry.installedPackageName;
+        if (pkg == null) pkg = ExploitRunner.suManagerPackage(this);
         if (pkg == null) return;
+        if (pkg.equals(getPackageName())) {
+            // This app is its own SU manager: open the manager screen, not
+            // the launcher (exploit) activity.
+            Intent self = new Intent();
+            self.setClassName(getPackageName(), "me.weishu.kernelsu.ui.MainActivity");
+            startActivity(self);
+            return;
+        }
         Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch == null) {
             Toast.makeText(this, "No launch activity for this manager", Toast.LENGTH_LONG).show();

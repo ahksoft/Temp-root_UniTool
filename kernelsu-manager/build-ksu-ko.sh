@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# CI-only: build one kernelsu-<kmi>.ko inside the ddk-min container.
+#
+# The module's SU-manager identity is the Temporary Root APK signing
+# certificate (signing/manager-signature.env): the kernel later recognizes
+# build.bytes.temproot as the only manager. The tree comes pre-patched
+# (kernel-allow-all.patch applied by build-ksu-src.sh): every app gets root
+# by default.
+#
+# usage: build-ksu-ko.sh <ksu-src.tar.gz> <kmi> <out-dir>
+set -euo pipefail
+
+SRC=$1
+KMI=$2
+OUT=$3
+
+: "${EXPECTED_SIZE:?EXPECTED_SIZE required (from signing/manager-signature.env)}"
+: "${EXPECTED_HASH:?EXPECTED_HASH required (from signing/manager-signature.env)}"
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+tar xzf "$SRC" -C "$WORK"
+cd "$WORK/KernelSU"
+
+mkdir -p "$OUT"
+# Same invocation upstream's kernel/build-all.sh uses; KSU_EXPECTED_* are
+# plain Kbuild variables (kernel/Kbuild).
+ddk build "$KMI" "ODIR=$WORK/out/$KMI" -e CONFIG_KSU=m \
+    "KSU_EXPECTED_SIZE=$EXPECTED_SIZE" "KSU_EXPECTED_HASH=$EXPECTED_HASH"
+
+KO="$WORK/out/$KMI/kernelsu.ko"
+[ -f "$KO" ] || { echo "kernelsu.ko not built for $KMI"; exit 1; }
+llvm-strip -d "$KO" 2>/dev/null || strip -d "$KO" || true
+cp "$KO" "$OUT/kernelsu-$KMI.ko"
+
+# Sanity: the module must carry our manager identity.
+grep -qa "$EXPECTED_HASH" "$OUT/kernelsu-$KMI.ko" \
+    || { echo "built kernelsu.ko does not embed the expected manager hash"; exit 1; }
+echo "kernelsu-$KMI.ko: $(du -h "$OUT/kernelsu-$KMI.ko" | cut -f1)"

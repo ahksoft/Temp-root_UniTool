@@ -42,6 +42,18 @@ android {
                     keyPassword = kPass
                 }
             }
+        } else {
+            // Stable in-repo keystore: the custom kernelsu.ko (kernelsu-manager/)
+            // recognizes the SU manager by this certificate's SHA-256
+            // (signing/manager-signature.env), so the APK must always be signed
+            // with the same key. CI still overrides via signing.properties secrets.
+            create("release") {
+                storeFile = rootProject.file("signing/temproot-release.p12")
+                storePassword = "temproot-manager"
+                keyAlias = "temproot"
+                keyPassword = "temproot-manager"
+                storeType = "PKCS12"
+            }
         }
     }
 

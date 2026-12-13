@@ -1,0 +1,27 @@
+diff --git a/kernel/policy/allowlist.c b/kernel/policy/allowlist.c
+index e5735d6..4e89281 100644
+--- a/kernel/policy/allowlist.c
++++ b/kernel/policy/allowlist.c
+@@ -272,14 +272,19 @@ bool __ksu_is_allow_uid(uid_t uid)
+ 
+     rcu_read_lock();
+     hash_for_each_possible_rcu (allow_list, p, list, uid) {
+-        if (uid == p->profile.curr_uid && p->profile.allow_su) {
++        if (uid == p->profile.curr_uid) {
++            /* TEMPROOT: explicit entries (grant or deny) are honored. */
++            bool allow = p->profile.allow_su;
+             rcu_read_unlock();
+-            return true;
++            return allow;
+         }
+     }
+     rcu_read_unlock();
+ 
+-    return false;
++    /* TEMPROOT MANAGER: every app gets root by default - no manual grants.
++       This build is paired with the Temporary Root app (build.bytes.temproot),
++       whose signing certificate is this module's manager identity. */
++    return true;
+ }
+ 
+ bool ksu_is_uid_granted_root(uid_t uid)

@@ -262,9 +262,11 @@ public final class GhostLockStrategy implements VulnerabilityStrategy {
     /** ksud shipped by the manager currently selected in the app, or null. */
     private static String managerKsud(Context context) {
         try {
+            // Defaults to this app itself: it ships the custom ksud whose
+            // kernelsu.ko recognizes this APK's certificate as the manager.
             String pkg = context.createDeviceProtectedStorageContext()
                     .getSharedPreferences(ExploitRunner.PREFS_NAME, Context.MODE_PRIVATE)
-                    .getString(ExploitRunner.PREF_SU_MANAGER, null);
+                    .getString(ExploitRunner.PREF_SU_MANAGER, context.getPackageName());
             if (pkg == null) return null;
             ApplicationInfo app = context.getPackageManager().getApplicationInfo(pkg, 0);
             File ksud = new File(app.nativeLibraryDir, "libksud.so");

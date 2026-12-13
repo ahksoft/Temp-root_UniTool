@@ -18,6 +18,10 @@ Java orchestration + native binaries + LKM (DirtyFrag only) + a vendored C++ cor
 - `make` derives `DDK_IMAGE`/`DDK_RELEASE` by parsing the `image:` line in `.github/workflows/build.yml` — update the workflow, not the Makefile, when bumping the DDK.
 - CI (`.github/workflows/build.yml`) builds a signed release from secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`, and falls back to debug signing when they are absent. Pushing a `v*` tag publishes a GitHub release.
 
+## The APK as its own SU manager (kernelsu-manager/, signing/)
+
+- The release APK is signed with the committed `signing/temproot-release.p12`; CI rebuilds `kernelsu.ko` per GKI KMI with that certificate's SHA-256 as `KSU_EXPECTED_SIZE/HASH` (`signing/manager-signature.env`), so the kernel recognizes `build.bytes.temproot` as the SU manager. `kernel-allow-all.patch` makes every app root-by-default (explicit denies still honored). A custom `ksud` (Rust, `KSU_PACKAGE_NAME=build.bytes.temproot`) embeds those modules and is packed into the APK as `libksud.so` - no installed manager app is needed, and after `late-load` ksud `am start`s `me.weishu.kernelsu.ui.MainActivity` (an activity the app ships under exactly that class name). See `kernelsu-manager/README.md`.
+
 ## adb CLI (unitool/, cli/, app/src/main/jni/cli/)
 
 - `unitool/unitool.py` is the no-app flow: a cross-platform (stdlib-only) host driver that checks device compatibility, downloads `<uname -r>.conf` from the upstream list, compiles it with the JVM compiler, pushes `temproot-cli`/`ghostlock`/`bootstrap` from the rolling prerelease plus `ksud` pulled from the installed KernelSU-family manager, runs the exploit and verifies `su -c id`. Root for adb shell is default because the core late-loads KernelSU with `--allow-shell`; app grants are kernel-enforced manager decisions and cannot be automated.

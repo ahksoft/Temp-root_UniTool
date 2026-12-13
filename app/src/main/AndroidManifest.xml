@@ -34,6 +34,14 @@
             android:exported="false"
             android:parentActivityName=".SettingsActivity" />
 
+        <!-- The SU manager screen. The class name is load-bearing: the custom
+             ksud (kernelsu-manager/) restarts the manager after `late-load`
+             with `am start <pkg>/me.weishu.kernelsu.ui.MainActivity`. -->
+        <activity
+            android:name="me.weishu.kernelsu.ui.MainActivity"
+            android:exported="true"
+            android:parentActivityName=".MainActivity" />
+
         <receiver
             android:name=".BootReceiver"
             android:directBootAware="true"

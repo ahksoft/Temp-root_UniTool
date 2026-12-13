@@ -30,15 +30,13 @@ chmod 755 "$BUNDLE/temproot-cli" "$BUNDLE/ghostlock" "$BUNDLE/bootstrap" "$BUNDL
 names=$(gh api "$API" --jq '.[] | select(.name | endswith(".conf")) | .name')
 [ -n "$names" ] || { echo "upstream profile list is empty"; exit 1; }
 
-# Standalone ksud: embeds kernelsu.ko for every GKI KMI, so the exploit can
-# hand root to the shell with no KernelSU manager app installed.
-echo "downloading standalone ksud from tiann/KernelSU latest release..."
-gh release download --repo tiann/KernelSU \
-    --pattern 'ksud-aarch64-linux-android' --dir "$BUNDLE" --clobber
-mv "$BUNDLE/ksud-aarch64-linux-android" "$BUNDLE/ksud"
+# Custom ksud (kernelsu-manager/): embeds our kernelsu.ko modules - manager
+# identity is the Temporary Root APK certificate, policy is root-by-default.
+# Built by the kernelsu-ko/ksud CI jobs and staged in $OUT by build-temproot.
+[ -f "$OUT/ksud" ] || { echo "$OUT/ksud missing (built by the build-ksud-temproot job)"; exit 1; }
+cp "$OUT/ksud" "$BUNDLE/ksud"
 chmod 755 "$BUNDLE/ksud"
 [ "$(wc -c < "$BUNDLE/ksud")" -gt 1000000 ] || { echo "bundled ksud looks too small"; exit 1; }
-cp "$BUNDLE/ksud" "$OUT/ksud"
 
 for name in $names; do
     gh api -H "$RAW_ACCEPT" "repos/YuKongA/ghostlock-app/contents/app/src/main/assets/kernel_profiles/$name" > "src/$name"
