@@ -45,8 +45,10 @@ rustup target add aarch64-linux-android
 source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
 BUILTINS="$($CLANG_PATH --print-resource-dir)/lib/linux/libclang_rt.builtins-aarch64-android.a"
 test -f "$BUILTINS"
-export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wno-unused-command-line-argument -C link-arg=$BUILTINS"
-cargo build --package ksuinit --target=aarch64-linux-android --release
+# ksuinit-only flags (upstream ksuinit.yml); ksud builds WITHOUT them
+# (upstream ksud.yml) — crt-static breaks the ksud link (-llog not found).
+RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wno-unused-command-line-argument -C link-arg=$BUILTINS" \
+    cargo build --package ksuinit --target=aarch64-linux-android --release
 cp "target/aarch64-linux-android/release/ksuinit" userspace/ksud/bin/aarch64/ksuinit
 
 # 3. LKM bootstrap object consumed by the ksud build
