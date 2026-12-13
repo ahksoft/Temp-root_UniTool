@@ -12,6 +12,9 @@
 set -euo pipefail
 
 OUT=${1:?output tar.gz}
+# absolute: the script cd's into the KernelSU tree before writing OUT
+mkdir -p "$(dirname "$OUT")"
+OUT=$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")
 KSU_REF=${KSU_REF:-v3.3.1}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
