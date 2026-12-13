@@ -23,6 +23,10 @@ PACKAGE_NAME=${PACKAGE_NAME:-build.bytes.temproot}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
+# absolutize before cd-ing into the extracted tree
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+
 tar xzf "$SRC" -C "$WORK"
 cd "$WORK/KernelSU"
 

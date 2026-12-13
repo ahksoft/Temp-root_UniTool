@@ -18,6 +18,11 @@ PKG=build.bytes.temproot
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
+# absolutize before cd-ing into the extracted tree
+KOS=$(cd "$KOS" && pwd)
+mkdir -p "$(dirname "$OUT")"
+OUT=$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")
+
 tar xzf "$SRC" -C "$WORK"
 cd "$WORK/KernelSU"
 
