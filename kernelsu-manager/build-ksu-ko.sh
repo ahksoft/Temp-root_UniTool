@@ -41,6 +41,7 @@ make -C "$WORK/KernelSU/kernel" CONFIG_KSU=m CC=clang \
 KO="$WORK/KernelSU/kernel/kernelsu.ko"
 [ -f "$KO" ] || { echo "kernelsu.ko not built for $KMI"; exit 1; }
 llvm-strip -d "$KO" 2>/dev/null || strip -d "$KO" || true
+mkdir -p "$OUT"
 cp "$KO" "$OUT/kernelsu-$KMI.ko"
 
 # Sanity: the module must carry our manager identity.
